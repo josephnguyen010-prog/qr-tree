@@ -2,6 +2,8 @@
 
 Paste a link and it grows into a small 3D tree standing on its own QR code. Fold the tree flat and the code scans; tap again and the tree grows back.
 
+**[Try it live](https://josephnguyen010-prog.github.io/qr-tree/)**
+
 ![The tree in spring, summer, autumn and winter](docs/seasons.png)
 
 ## Features
@@ -35,3 +37,7 @@ Every leaf belongs to a dark square of the QR code. Folding moves each leaf over
 
 - Idea inspired by [ICQR Magic Tree](https://tree.icqr.com). This is an independent project, not affiliated with ICQR.
 - [three.js](https://threejs.org) for 3D and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) for the QR codes
+
+## License
+
+[MIT](LICENSE)
