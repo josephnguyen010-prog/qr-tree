@@ -9,7 +9,7 @@ Paste a link and it grows into a small 3D tree standing on its own QR code. Fold
 ## Features
 
 - Four seasons, including a winter Christmas tree in six styles
-- Animals and insects that wander around the tree
+- Animals and insects that wander around the tree, which you can pet and feed
 - Turn, tilt and zoom with mouse, touch or keyboard
 - Optional ambient sound, generated in the browser
 - Save the tree or the QR code as a PNG
@@ -28,6 +28,8 @@ Open `index.html` in a browser. There is no build step. It needs an internet con
 | Slide | Right-drag or Shift-drag | Two-finger drag | |
 | Reset view | Round arrow button | Round arrow button | `0` |
 | Fold or grow | Click the tree | Tap the tree | `Enter` |
+| Pet an animal | Click or rub it | Tap or rub it | `P` |
+| Feed | Choose Feed, then click the ground or an animal | Choose Feed, then tap | `F` |
 
 ## How it works
 

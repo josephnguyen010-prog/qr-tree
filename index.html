@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>QR tree</title>
-<meta name="claude:search" content="Turns any link into a small 3D tree growing on its own QR code. Type a link, drag to turn the tree through 360 degrees or tilt it, zoom in on the details, and tap it so it folds down into a scannable QR code, tap again and it grows back. Pick spring, summer, autumn or a winter Christmas tree with ornaments and snow, choose a color style, let animals and insects wander around it, turn on ambient sound, and save the picture as a PNG. A playful QR code generator in a voxel style, with bold season colors and chunky block buttons.">
+<meta name="claude:search" content="Turns any link into a small 3D tree growing on its own QR code. Type a link, drag to turn the tree through 360 degrees or tilt it, zoom in on the details, and tap it so it folds down into a scannable QR code, tap again and it grows back. Pick spring, summer, autumn or a winter Christmas tree with ornaments and snow, choose a color style, pet and feed the animals and insects that wander around it, turn on ambient sound, and save the picture as a PNG. A playful QR code generator in a voxel style, with bold season colors and chunky block buttons.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Paste a link and grow a 3D tree that folds into a scannable QR code. Four seasons, a Christmas tree, and animals to spot.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23fff%22 d=%22M12 1l10 5.500-10 5.500L2 6.500z%22/%3E%3Cpath fill=%22%23260a18%22 d=%22M12 3l6.400 3.500L12 10 5.600 6.500z%22/%3E%3Cpath fill=%22%23ffb02e%22 d=%22M12 4.800l3.100 1.700L12 8.200 8.900 6.500z%22/%3E%3Cpath fill=%22%23ffb02e%22 d=%22M2 6.500L12 12v11L2 17.500z%22/%3E%3Cpath fill=%22%23c77a08%22 d=%22M22 6.500L12 12v11l10-5.500z%22/%3E%3C/svg%3E">
@@ -24,7 +24,7 @@
 html,body{height:100%}
 body{margin:0;background:var(--scene);color:#fff;font:500 15px/1.35 Onest,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
-#view.turning{cursor:grabbing}#view.code{cursor:pointer}
+#view.feed{cursor:crosshair}#view.hand{cursor:pointer}#view.turning{cursor:grabbing}#view.code{cursor:pointer}
 #view:focus-visible{outline-offset:-4px}
 button,input{font:inherit;color:inherit;border:0;border-radius:5px}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -55,6 +55,9 @@ label,h2{display:block;margin:0 0 7px;font-size:15px;font-weight:600}
 #flip,#save{min-height:56px;font-size:17px;font-weight:700}
 #save{padding-inline:0}#save:disabled{opacity:.45;cursor:default}
 #zoom{position:fixed;right:20px;bottom:20px;display:flex;gap:6px}
+#care{position:fixed;right:20px;top:20px;display:flex;gap:6px}
+#care button{padding-inline:14px;font-weight:600}#care [aria-checked=false]{background:var(--ground)}
+#care[hidden]{display:none}#care svg{width:20px;height:20px}
 #zoom button{width:46px;padding-inline:0;background:var(--ground)}
 #zoom button:disabled{opacity:.4;cursor:default}
 #zoom[hidden],#zoom [hidden]{display:none}
@@ -78,13 +81,14 @@ label,h2{display:block;margin:0 0 7px;font-size:15px;font-weight:600}
  #animals button::after{content:"";position:absolute;inset:-3px}
  #go{position:static;margin:2px 0 0;padding:0}
  #go{margin-inline:auto}
+ #care{right:8px;top:8px}#care button{padding-inline:9px;font-size:14px;gap:6px}
  #zoom{right:12px;bottom:calc(var(--sheet,300px) + 12px)}
  #tip{display:none}#msg{left:50%;top:70px;max-width:calc(100% - 28px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<canvas id="view" tabindex="0" role="img" aria-label="A tree growing on a QR code. Drag or use the arrow keys to turn and tilt it. Scroll, pinch or press plus and minus to zoom, and 0 to reset the view. Tap or press Enter to switch between the tree and the code."></canvas>
-<div id="tip">Drag to look around, scroll to zoom</div>
+<canvas id="view" tabindex="0" role="img" aria-label="A tree growing on a QR code. Drag or use the arrow keys to turn and tilt it. Scroll, pinch or press plus and minus to zoom, and 0 to reset the view. Tap or press Enter to switch between the tree and the code. Press P to pet the nearest animal and F to feed it."></canvas>
+<div id="tip">Drag to look around, tap an animal to pet it</div>
 <div id="panel">
   <header><svg class="cube" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 2l9 5-9 5-9-5z"/><path fill="var(--deep)" d="M12 3.700 18 7l-6 3.300L6 7z"/><path fill="#fff" d="M12 4.900 15.800 7 12 9.100 8.200 7z"/><path fill="var(--accent)" d="M12 5.900 14 7l-2 1.100L10 7z"/><path fill="var(--accent)" d="M3 7l9 5v10l-9-5z"/><path fill="var(--edge)" d="M21 7l-9 5v10l9-5z"/></svg><h1>QR tree</h1><button type="button" id="sound" aria-pressed="false" aria-label="Ambient sound" title="Ambient sound"></button></header>
   <div><label for="link">Plant a link</label>
@@ -99,6 +103,10 @@ label,h2{display:block;margin:0 0 7px;font-size:15px;font-weight:600}
   <section data-t="style"><h2>Tree</h2><div class="set" id="colors" role="radiogroup" aria-label="Tree style"></div></section>
   <section data-t="animals"><h2>Animals</h2><div class="set" id="animals" role="group" aria-label="Animals"></div></section>
   <div id="go"><button id="flip" type="button">Fold into QR code</button><button id="save" type="button" aria-label="Save picture" title="Save picture"><svg viewBox="0 0 24 24"><path d="M12 4v10M7.500 10l4.500 4.500 4.500-4.500M4 19.500h16"/></svg></button></div>
+</div>
+<div id="care" role="radiogroup" aria-label="What a tap does">
+  <button type="button" role="radio" data-care="pet"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4h5v2h4V4h5v2h2v6h-2v2h-2v2h-2v2h-2v2h-2v-2H9v-2H7v-2H5v-2H3V6h2z"/></svg>Pet</button>
+  <button type="button" role="radio" data-care="feed"><svg viewBox="0 0 24 24"><path d="M3.500 12h17l-2.500 7.500H6zM8 8V6M12 8V4M16 8V6"/></svg>Feed</button>
 </div>
 <div id="zoom" role="group" aria-label="View">
   <button type="button" id="home" aria-label="Reset view" title="Reset view" hidden><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.200-5.100M5 4.500v4.500h4.500"/></svg></button>
@@ -373,7 +381,7 @@ function coast(dt){ // glide after a drag, ease the zoom, and walk back home on 
 let fold=state.code?1:0;
 // the code always sits on light paper, whatever the scene behind the tree looks like
 function mood(k){U.uDim.value.copy(dim.value).lerp(WHITE,k);renderer.setClearColor(new THREE.Color().copy(bg.value).lerp(PAPER,k));
-  zoo.visible=k<.34;zoo.scale.setScalar(1);const g=(1-Math.min(1,k/.34))*Math.max(0,Math.min(1,U.uG.value*3-2));for(const b of beasts)b.g.scale.setScalar(Math.max(.001,b.size*g))}
+  zoo.visible=k<.34;zoo.scale.setScalar(1);const g=(1-Math.min(1,k/.34))*Math.max(0,Math.min(1,U.uG.value*3-2));for(const b of beasts)b.g.scale.setScalar(Math.max(.001,b.size*g));for(const f of foods)f.g.scale.setScalar(Math.max(.001,f.size*g))}
 function draw(){
   const k=ease(fold);U.uK.value=k;mood(k);aim(k,W,Hh,area);
   const b=calm?0:Math.sin(Math.PI*fold)**2;
@@ -396,7 +404,7 @@ function settle(e){for(const k in target){const[u,t]=target[k];if(t.isColor)u.va
 
 /* ---------- animals ----------
    Each is a handful of colored boxes facing +x. Parts that move are separate meshes with their own pivot. */
-const zoo=new THREE.Group();scene.add(zoo);let beasts=[];
+const zoo=new THREE.Group();scene.add(zoo);let beasts=[],foods=[],hearts=[];
 function boxes(list){ // [x,y,z, width,height,depth, color]
   const p=[],n=[],c=[],K=new THREE.Color;
   for(const[x,y,z,w,h,d,hex]of list){const b=box.toNonIndexed(),q=b.attributes.position,m=b.attributes.normal;K.set(hex);
@@ -437,27 +445,95 @@ const MAKE={
 };
 const MOVE={Butterflies:['fly',1.25,13],Moths:['fly',1.15,12],Bees:['fly',.95,34],Dragonflies:['fly',1.15,38],Ladybugs:['walk',.85,.7],Rabbits:['hop',1.15,2.6],Squirrels:['hop',1.25,3],Robins:['hop',1,2.2],Hedgehog:['walk',1.05,.8],Fox:['walk',1.15,1.9],Bear:['walk',1.1,1.1],'Polar bear':['walk',1.1,1.1],Deer:['walk',1.12,1.5],Reindeer:['walk',1.12,1.4],Ducks:['waddle',1,1],Penguins:['waddle',1.05,.9]};
 function populate(){
-  zoo.traverse(o=>o.geometry?.dispose());zoo.clear();beasts=[];let lane=0,air=0;const winter=state.season==='winter';
+  zoo.traverse(o=>o.geometry!==heartGeo&&o.geometry?.dispose());zoo.clear();beasts=[];foods=[];hearts=[];let lane=0,air=0;const winter=state.season==='winter';
   for(const name of state.animals[state.season]){const[move,size,speed]=MOVE[name];
     for(const make of MAKE[name]){const g=make(),b={g,name,move,size,speed,t:Math.random()*9,walk:0,wait:Math.random()*2};
       if(move==='fly'){b.i=air++;b.home=[[-37,13],[15,8],[55,15],[-15,5.5],[35,20],[5,12]][b.i%6];b.mid=facing()}
       else{const i=lane++;b.r=b.r0=winter?8+(i*1.1)%2.6:5.6+(i*2.35)%5.2;b.min=winter?7.8:5.3;b.a=b.ta=facing()+(-67+(i*53)%134)*Math.PI/180;b.tr=b.r;b.face=b.yaw=-facing()+(Math.random()-.5)*1.9}
+      const bb=new THREE.Box3().setFromObject(g);b.mid=(bb.min.y+bb.max.y)/2*size;b.rad=Math.max(bb.max.y-bb.min.y,bb.max.x-bb.min.x)*size*.5;b.reach=bb.max.x*size*.9;b.joy=0;b.near=0;
       beasts.push(b);zoo.add(g)}}
   if(state.season==='winter')[[4.2,76,1.7,1.2,'#d3323a','#fff'],[4.3,45,1.35,1.7,'#2f8a5a','#f6c23c'],[4.2,14,1.6,1.1,'#4b8fd0','#fff'],[5.9,58,1,.9,'#f6c23c','#d3323a'],[5.8,31,1.1,.8,'#8d5bc0','#ffd9ec'],
     [4.3,256,1.6,1.3,'#2f8a5a','#fff'],[4.2,220,1.5,1.1,'#d3323a','#f6c23c'],[4.4,190,1.3,1.6,'#f6c23c','#2f8a5a'],[5.9,236,1,.9,'#4b8fd0','#fff'],[4.4,130,1.2,1,'#8d5bc0','#fff'],[4.5,318,1.25,1.1,'#d3323a','#fff']].forEach(([q,deg,w,h,c,rb])=>{
     const g=new THREE.Group,a=deg*Math.PI/180;part(g,'body',[0,0,0],[[0,h/2,0,w,h,w,c],[0,h,0,w*1.08,.24,w*1.08,c],[0,h/2+.07,0,w*1.1,h+.14,w*.2,rb],[0,h/2+.07,0,w*.2,h+.14,w*1.1,rb],[.17,h+.26,0,.28,.2,.16,rb],[-.17,h+.26,0,.28,.2,.16,rb]]);
     g.position.set(Math.cos(a)*q,0,Math.sin(a)*q);g.rotation.y=deg;beasts.push({g,move:'still',size:1.1});zoo.add(g)});
   live(0)}
+/* ---------- petting and feeding ---------- */
+const LIKES={Rabbits:'carrot',Reindeer:'carrot',Deer:'apple',Penguins:'fish','Polar bear':'fish',Bear:'honey',Ducks:'bread',Robins:'berries',Hedgehog:'berries',Fox:'berries',Squirrels:'acorn',Ladybugs:'leaf',Butterflies:'flower',Bees:'flower',Moths:'flower',Dragonflies:'flower'};
+const ONE={Rabbits:'rabbit',Penguins:'penguin',Ducks:'duck',Robins:'robin',Squirrels:'squirrel',Ladybugs:'ladybug',Butterflies:'butterfly',Bees:'bee',Moths:'moth',Dragonflies:'dragonfly'};
+const called=b=>'The '+(ONE[b.name]||b.name.toLowerCase());
+const FOOD={
+ carrot:[[.1,.17,0,.7,.3,.3,'#f58a24'],[.55,.17,0,.24,.18,.18,'#f58a24'],[-.38,.2,0,.34,.14,.4,'#4caf3a'],[-.42,.3,0,.2,.2,.14,'#6cc72c']],
+ apple:[[0,.3,0,.56,.52,.56,'#e0332d'],[0,.62,0,.08,.18,.08,'#6b4a34'],[.14,.66,0,.24,.08,.16,'#5fb23a']],
+ fish:[[.05,.2,0,.8,.34,.2,'#6fa8d6'],[.05,.1,0,.6,.14,.22,'#dcebf5'],[-.46,.22,0,.2,.46,.14,'#4a86ba'],[.32,.27,0,.09,.09,.23,D]],
+ honey:[[0,.32,0,.66,.6,.66,'#b8672c'],[0,.64,0,.74,.12,.74,'#d98a3d'],[0,.7,0,.5,.08,.5,'#ffc53a'],[.34,.44,.1,.06,.34,.16,'#ffc53a']],
+ bread:[[0,.17,0,.74,.3,.56,'#c98a45'],[0,.33,0,.62,.05,.44,'#f0d3a0']],
+ berries:[[-.17,.16,.1,.28,.28,.28,'#c9264a'],[.17,.16,.12,.28,.28,.28,'#7a3fb0'],[0,.16,-.18,.28,.28,.28,'#c9264a'],[0,.4,0,.26,.26,.26,'#e0446a'],[.05,.57,0,.26,.06,.16,'#5fb23a']],
+ acorn:[[0,.24,0,.38,.4,.38,'#d39a56'],[0,.48,0,.5,.18,.5,'#7d5230'],[0,.62,0,.1,.14,.1,'#5e3b22']],
+ leaf:[[0,.07,0,.84,.08,.5,'#6cc72c'],[.46,.07,0,.2,.08,.26,'#6cc72c'],[0,.12,0,.9,.04,.08,'#3d9a2b']],
+ flower:[[0,.55,0,.12,1.100,.12,'#3d9a2b'],[.2,.45,0,.34,.08,.2,'#5fb23a'],[0,1.14,0,.34,.14,.34,'#ffd34d'],[.32,1.12,0,.34,.1,.34,'#ff6fa5'],[-.32,1.12,0,.34,.1,.34,'#ff6fa5'],[0,1.12,.32,.34,.1,.34,'#ff6fa5'],[0,1.12,-.32,.34,.1,.34,'#ff6fa5']]};
+const heartGeo=boxes(['.XX.XX.','XXXXXXX','XXXXXXX','.XXXXX.','..XXX..','...X...'].flatMap((row,y)=>[...row].flatMap((c,x)=>c==='X'?[[(x-3)*.13,(2.5-y)*.13,0,.13,.13,.13,y<1||x<2?'#ff7d9c':'#f0325e']]:[])));
+function love(b,n){for(let i=0;i<n&&hearts.length<40;i++){const m=new THREE.Mesh(heartGeo,M.beast);m.frustumCulled=false;zoo.add(m);
+  hearts.push({m,t:-i*.13,x:b.g.position.x+(Math.random()-.5)*b.rad,y:b.g.position.y+b.mid*2+.2,z:b.g.position.z+(Math.random()-.5)*b.rad,s:Math.random()*6})}}
+function voice(b){if(!soundOn)return;const v={Bear:[120,80,.35,'triangle'],'Polar bear':[110,75,.4,'triangle'],Fox:[620,380,.16,'triangle'],Ducks:[420,260,.13,'square'],Penguins:[520,340,.18,'square'],Deer:[330,250,.25],Reindeer:[300,230,.28]}[b.name]||[1500,2100,.09];
+  note(v[0],v[1],0,v[2],.03,v[3]);note(v[0]*1.12,v[1]*1.12,v[2]+.05,v[2],.025,v[3])}
+const met=new Set,tell=(b,how)=>{if(!met.has(b.name+how)){met.add(b.name+how);say(called(b)+how)}};
+function pet(b,rubbing){love(b,rubbing?1:4);if(!b.eating)b.joy=b.move==='fly'&&b.joy>0?b.joy:1.6;if(!rubbing){voice(b);tell(b,' liked that')}}
+function finish(b){const f=b.food;b.food=null;b.eating=false;dropFood(f);b.joy=1.6;love(b,6);voice(b);tell(b,f.kind==='flower'?' loves your flower':' loved the '+f.kind)}
+function dropFood(f){f.gone=true;zoo.remove(f.g);f.g.traverse(o=>o.geometry?.dispose());foods.splice(foods.indexOf(f),1)}
+// put food for one animal at a ground spot; walkers can only reach the ring around the trunk
+function serve(b,x,z){if(foods.length>9)dropFood(foods.find(f=>!f.by)||foods[0]);
+  const kind=LIKES[b.name],g=new THREE.Group,low=b.move==='fly'?4:b.min,a=Math.atan2(z,x),rr=Math.max(low+.2,Math.min(10.6,Math.hypot(x,z)));part(g,'body',[0,0,0],FOOD[kind]);g.rotation.y=-facing()+.5;
+  const f={g,kind,a,r:rr,x:Math.cos(a)*rr,z:Math.sin(a)*rr,t:0,eat:0,age:0,size:.001,landed:false};g.position.set(f.x,0,f.z);g.scale.setScalar(.001);foods.push(f);zoo.add(g);if(!b.food){b.food=f;f.by=b}
+  if(soundOn)note(300,520,0,.12,.03)}
+const eaters=()=>beasts.filter(b=>b.move!=='still');
+function feedAt(x,y){const all=eaters();if(!all.length){say('Turn on some animals first');return}
+  const hit=pick(x,y,26);if(hit){const p=hit.g.position,a=hit.move==='fly'?facing()+(Math.random()-.5)*1.6:hit.a,q=hit.move==='fly'?9:hit.r;
+    if(hit.move==='fly')serve(hit,Math.cos(a)*q,Math.sin(a)*q);else serve(hit,p.x+Math.cos(-hit.yaw)*hit.reach,p.z+Math.sin(-hit.yaw)*hit.reach);return}
+  const o=new THREE.Vector3(x/W*2-1,1-y/Hh*2,0).unproject(camera),d=new THREE.Vector3(0,0,-1).transformDirection(camera.matrixWorld),t=-o.y/d.y;let gx=o.x+d.x*t,gz=o.z+d.z*t;
+  if(Math.max(Math.abs(gx),Math.abs(gz))>13.5){say('Tap the ground or an animal to feed it');return}
+  // a tap on the tree would land out of sight behind it, so bring that food round to the front
+  if(gx*Math.cos(facing())+gz*Math.sin(facing())<-1){const a=facing()+(Math.random()-.5)*1.8;gx=Math.cos(a)*9;gz=Math.sin(a)*9}
+  const free=all.filter(b=>!b.food),near=(free.length?free:all).reduce((m,b)=>Math.hypot(b.g.position.x-gx,b.g.position.z-gz)<Math.hypot(m.g.position.x-gx,m.g.position.z-gz)?b:m);serve(near,gx,gz)}
+// the animal under a screen point, with some slack because they are small
+const V3=new THREE.Vector3;
+function onScreen(b){const p=b.g.position;V3.set(p.x,p.y+b.mid,p.z).project(camera);return[(V3.x+1)/2*W,(1-V3.y)/2*Hh]}
+function pick(x,y,slack){if(state.code||fold>0)return null;const px=W/(camera.right-camera.left);let best=null,score=1;
+  for(const b of eaters()){const p=b.g.position;if(b.move!=='fly'&&p.x*Math.cos(facing())+p.z*Math.sin(facing())<-3)continue;
+    const[sx,sy]=onScreen(b),q=Math.hypot(sx-x,sy-y)/Math.max(slack,b.rad*px);if(q<score){score=q;best=b}}return best}
+function tend(dt){
+  for(const f of[...foods]){f.t+=dt;f.age+=dt;
+    if(f.kind==='flower'){f.size=1.6*Math.min(1,f.t*2.2);f.landed=f.t>.45}
+    else if(!f.landed){f.size=1.75;f.g.position.y=Math.max(0,4-15*f.t*f.t);f.landed=f.t>.52}
+    if(!f.by||f.age>14){const from=f.by,free=eaters().filter(b=>!b.food&&b!==from&&(b.move==='fly')===(f.kind==='flower'));
+      const same=free.filter(b=>LIKES[b.name]===f.kind),b=(same.length?same:f.age>6?free:[])[0];
+      if(b){if(from)from.food=null;f.by=b;b.food=f;f.age=0;f.eat=0}else if(f.age>40){if(from)from.food=null;dropFood(f)}}}
+  for(const h of[...hearts]){h.t+=dt;const q=h.t/1.5;if(q>=1){zoo.remove(h.m);hearts.splice(hearts.indexOf(h),1);continue}
+    h.m.visible=q>0;h.m.position.set(h.x,h.y+Math.max(0,q)*2.6,h.z).addScaledVector(U.uRight.value,Math.sin(h.t*4+h.s)*.3);h.m.quaternion.copy(camera.quaternion);h.m.scale.setScalar(Math.max(.001,2*Math.min(1,q*6)*(1-Math.max(0,q-.6)/.4)))}}
+const busy=()=>foods.length||hearts.length||beasts.some(b=>b.joy>0||b.near>0);
+let care='pet';
+function setCare(m){care=m;document.querySelectorAll('[data-care]').forEach(b=>{const on=b.dataset.care===m;b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1});$('view').classList.toggle('feed',m==='feed')}
 const girth=b=>({Bear:1.9,'Polar bear':1.9,Deer:1.7,Reindeer:1.7,Fox:1.5})[b.name]??.75;
 function live(dt){
   const S=Math.sin;
   for(const b of beasts){if(b.move==='still')continue;b.t+=dt;const p=b.g.position,u=b.g.userData;
     if(b.move==='fly'){b.mid+=wrap(facing()-b.mid)*Math.min(1,dt*.7);const q=b.name==='Dragonflies'?1.5:b.name==='Bees'?1.25:.8,at=t=>{const a=b.mid+(b.home[0]+S(t*.31*q+b.i)*32)*Math.PI/180,r=12+S(t*.47*q+b.i*2)*2;return[Math.cos(a)*r,b.home[1]+S(t*.8*q+b.i*3)*2.2+S(t*2.3)*.35,Math.sin(a)*r]};
-      const c=at(b.t),n=at(b.t+.08);p.set(...c);b.g.rotation.set(0,-Math.atan2(n[2]-c[2],n[0]-c[0]),.12);
+      const c=at(b.t),n=at(b.t+.08);let e=0;
+      if(b.food&&!b.food.gone){b.near=Math.min(1,b.near+dt*.75);b.perch=[b.food.x,2.25,b.food.z];if(b.near===1&&(b.food.eat+=dt)>2.4)finish(b)}else b.near=Math.max(0,b.near-dt*.6);
+      if(b.near){e=ease(b.near);for(let i=0;i<3;i++)c[i]=mix(c[i],b.perch[i],e)}
+      if(b.joy>0){b.joy-=dt;c[1]+=S(Math.min(1,b.joy)*Math.PI)*.8}
+      p.set(...c);b.g.rotation.set(b.joy>0?ease(1-b.joy/1.6)*6.283:0,-Math.atan2(n[2]-c[2],n[0]-c[0]),.12);
       const f=S(b.t*b.speed)*(b.speed>20?.45:.95)+.25;for(const w of u.wings)w.rotation.x=-w.userData.side*f;continue}
     // walkers move along an arc round the trunk, so they never cut through it
     let go=0;
-    if(b.wait>0){b.wait-=dt;const e=b.face-b.yaw;b.yaw+=Math.atan2(S(e),Math.cos(e))*Math.min(1,dt*3);if(b.wait<=0){
+    b.eating=false;
+    if(b.joy>0){b.joy-=dt;b.yaw+=wrap(-facing()-b.yaw)*Math.min(1,dt*7);b.wait=Math.max(b.wait,.8)}
+    else if(b.food){const f=b.food,dx=f.x-p.x,dz=f.z-p.z,d=Math.hypot(dx,dz)||.01;let nx=0,nz=0;
+      const da=wrap(f.a-b.a),dr=f.r-b.r,len=Math.hypot(da*b.r,dr),step=Math.max(1.7,b.speed*1.9)*dt;
+      if(d>b.reach&&len>.05){const q=Math.min(1,step/len),x0=p.x,z0=p.z;b.a+=da*q;b.r+=dr*q;go=1;b.walk+=step;nx=Math.cos(b.a)*b.r-x0;nz=Math.sin(b.a)*b.r-z0}
+      else{nx=dx;nz=dz;if(d<b.reach*.6){const x=p.x-dx/d*dt*1.6,z=p.z-dz/d*dt*1.6;b.a+=wrap(Math.atan2(z,x)-b.a);b.r=Math.max(b.min,Math.min(10.8,Math.hypot(x,z)))}
+        if(f.landed){b.eating=true;f.eat+=dt;f.size=1.75*(1-Math.min(4,Math.floor(f.eat*2))*.2);if(Math.floor(f.eat*4)!==b.bite){b.bite=Math.floor(f.eat*4);if(soundOn&&b.bite%2)note(210,95,0,.07,.03,'square')}if(f.eat>2.5)finish(b)}}
+      if(nx||nz)b.yaw+=wrap(-Math.atan2(nz,nx)-b.yaw)*Math.min(1,dt*8)}
+    else if(b.wait>0){b.wait-=dt;const e=b.face-b.yaw;b.yaw+=Math.atan2(S(e),Math.cos(e))*Math.min(1,dt*3);if(b.wait<=0){
       // of a few random spots, take the one farthest from where the others are heading
       let best=-1;const all=Math.random()<.25;for(let i=0;i<8;i++){const ta=b.a+wrap((all?Math.random()*6.283:facing()+(Math.random()-.5)*2.55)-b.a),tr=Math.max(b.min,Math.min(10.6,b.r0+(Math.random()-.5)*1.6));
         let near=99;for(const o of beasts)if(o!==b&&o.ta!==undefined)near=Math.min(near,Math.hypot(Math.cos(ta)*tr-Math.cos(o.ta)*o.tr,Math.sin(ta)*tr-Math.sin(o.ta)*o.tr));
@@ -472,11 +548,12 @@ function live(dt){
       if(d<need){blocked=true;const q=(need-d)/d*Math.min(1,dt*5),nx=Math.cos(b.a)*b.r+dx*q,nz=Math.sin(b.a)*b.r+dz*q;b.a+=wrap(Math.atan2(nz,nx)-b.a);b.r=Math.max(b.min,Math.min(10.8,Math.hypot(nx,nz)))}}
     b.stuck=blocked&&go?(b.stuck||0)+dt:0;if(b.stuck>.5){b.stuck=0;b.ta=b.a;b.tr=b.r}
     b.go=(b.go??0)+(go-(b.go??0))*Math.min(1,dt*8);
-    const w=b.walk*(b.move==='hop'?3.2:b.move==='waddle'?7:5.5/Math.max(.7,b.size)),hop=b.move==='hop'?Math.abs(S(w))*.6*b.go:0;
-    p.set(Math.cos(b.a)*b.r,.02+hop,Math.sin(b.a)*b.r);b.g.rotation.set(b.move==='waddle'?S(w)*.13*b.go:0,b.yaw,b.move==='hop'?Math.cos(w)*.16*b.go:0,'YXZ');
+    const w=b.walk*(b.move==='hop'?3.2:b.move==='waddle'?7:5.5/Math.max(.7,b.size)),hop=b.move==='hop'?Math.abs(S(w))*.6*b.go:0,cheer=b.joy>0?Math.abs(S(b.joy*8))*.55*Math.min(1,b.joy):0;
+    p.set(Math.cos(b.a)*b.r,.02+hop+cheer,Math.sin(b.a)*b.r);b.g.rotation.set(b.move==='waddle'?S(w)*.13*b.go:0,b.yaw,b.move==='hop'?Math.cos(w)*.16*b.go:0,'YXZ');
     u.legs?.forEach((l,i)=>l.rotation.z=S(w+(i%4<2?0:Math.PI)+(b.move==='waddle'?i*Math.PI:0))*.5*b.go);
     if(u.head)u.head[0].rotation.z=S(b.t*1.3)*.05-(1-b.go)*Math.max(0,S(b.t*.55))*(b.name==='Deer'||b.name==='Reindeer'?.75:.18);
-    if(u.tail)u.tail[0].rotation.y=S(b.t*(b.name==='Fox'?3:6))*.22;
+    if(b.eating&&u.head)u.head[0].rotation.z=-.42-Math.abs(S(b.t*7))*.3;
+    if(u.tail)u.tail[0].rotation.y=S(b.t*(b.joy>0?22:b.name==='Fox'?3:6))*(b.joy>0?.45:.22);
     if(b.name==='Penguins')for(const f of u.wings)f.rotation.x=-f.userData.side*(.12+.3*b.go*Math.abs(S(w)))}}
 
 let last=0,drag=null;
@@ -490,7 +567,7 @@ function frame(t){
   if(star){star.rotation.order='YXZ';star.rotation.x=-Math.max(0,tilt-LEVEL)*.85}
   if(star&&calm)star.rotation.y=Math.PI/4+turn;
   if(star&&!calm)star.rotation.y=Math.PI/4+turn+Math.sin(U.uT.value*.8)*.35;
-  if(!calm&&zoo.visible)live(dt);
+  if(zoo.visible&&(!calm||busy())){live(dt);tend(dt)}
   draw();requestAnimationFrame(frame)}
 
 /* ---------- sound: everything is synthesised ---------- */
@@ -519,7 +596,7 @@ async function toggleSound(){
 /* ---------- controls ---------- */
 let sayT;const say=m=>{$('msg').textContent=m;$('msg').classList.add('show');clearTimeout(sayT);sayT=setTimeout(()=>$('msg').classList.remove('show'),2600)};
 function paint(){
-  $('view').classList.toggle('code',state.code);$('zoom').hidden=state.code;
+  $('view').classList.toggle('code',state.code);$('zoom').hidden=$('care').hidden=state.code;
   document.documentElement.dataset.season=state.season;
   $('flip').textContent=state.code?'Grow the tree back':'Fold into QR code';
   document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===state.season));
@@ -541,15 +618,22 @@ function regrow(){const fir=state.season==='winter',v=encoded()||shown.slice(1),
 $('flip').onclick=flip;
 // one finger or the mouse turns and tilts, two fingers zoom and slide; a press that hardly moves is a tap
 const view=$('view'),held=new Map;let pinch=null;
+const BACK=()=>new THREE.Vector3(Math.cos(facing()),0,Math.sin(facing()));
+$('care').onclick=e=>{const m=e.target.closest('[data-care]')?.dataset.care;if(!m)return;setCare(m);if(m==='feed')say('Tap the ground or an animal to feed it')};
+$('care').onkeydown=e=>{if(!/^Arrow/.test(e.key))return;e.preventDefault();setCare(care==='pet'?'feed':'pet');$('care').querySelector('[aria-checked=true]').focus()};
+setCare('pet');
 const still=()=>{$('tip').classList.add('gone');glide=sink=0;homing=false};
 const zoomBy=(f,at)=>{still();spot=at||null;zoomTo=Math.max(1,Math.min(NEAR,zoomTo*f))};
 const two=()=>{const[a,b]=[...held.values()];return{d:Math.max(20,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
 view.onpointerdown=e=>{if(e.button===1||held.size>1)return;view.setPointerCapture(e.pointerId);held.set(e.pointerId,{x:e.clientX,y:e.clientY});still();
   if(held.size===2){pinch=two();zoomTo=zoom;drag={multi:true,far:true};return}
-  drag={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,t:e.timeStamp,far:false,slide:e.button===2||e.shiftKey}};
-view.onpointermove=e=>{const h=held.get(e.pointerId);if(!h)return;h.x=e.clientX;h.y=e.clientY;
+  drag={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,t:e.timeStamp,far:false,slide:e.button===2||e.shiftKey};
+  if(care==='pet'&&!drag.slide){drag.pet=pick(e.clientX,e.clientY,e.pointerType==='mouse'?14:24);drag.rub=0}};
+view.onpointermove=e=>{const h=held.get(e.pointerId);if(!h){if(e.pointerType==='mouse')view.classList.toggle('hand',care==='pet'&&!!pick(e.clientX,e.clientY,14));return}h.x=e.clientX;h.y=e.clientY;
   if(held.size===2&&pinch){if(state.code)return;const n=two();zoomAt(zoom*n.d/pinch.d,n.x,n.y);zoomTo=zoom;pan((pinch.x-n.x)/(base*zoom),(n.y-pinch.y)/(base*zoom));pinch=n;return}
   if(!drag)return;
+  if(drag.pet){ // rubbing an animal instead of turning the scene
+    drag.rub+=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;if(drag.rub>10)drag.far=true;if(drag.rub>45){drag.rub=11;pet(drag.pet,true)}return}
   if(!drag.far){if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>7){drag.far=true;drag.x=e.clientX;drag.y=e.clientY;drag.t=e.timeStamp;view.classList.add('turning')}return}
   if(state.code)return;
   const mx=e.clientX-drag.x,my=e.clientY-drag.y,dt=Math.max(1,e.timeStamp-drag.t)/1000;drag.x=e.clientX;drag.y=e.clientY;drag.t=e.timeStamp;
@@ -559,7 +643,7 @@ view.onpointermove=e=>{const h=held.get(e.pointerId);if(!h)return;h.x=e.clientX;
 const release=(e,tap)=>{if(!held.delete(e.pointerId)||!drag)return;
   if(held.size===1){const h=[...held.values()][0];pinch=null;drag={x:h.x,y:h.y,t:e.timeStamp,far:true};return}
   const d=drag;drag=pinch=null;view.classList.remove('turning');
-  if(!d.far){if(tap&&!d.slide)flip()}
+  if(!d.far){if(tap&&!d.slide){if(state.code)flip();else if(care==='feed')feedAt(e.clientX,e.clientY);else if(d.pet)pet(d.pet);else flip()}}
   else if(calm||d.slide||e.timeStamp-d.t>90)glide=sink=0;
   else{glide=Math.max(-7,Math.min(7,glide));sink=Math.max(-3,Math.min(3,sink))}};
 view.onpointerup=e=>release(e,true);view.onpointercancel=e=>release(e,false);
@@ -573,7 +657,9 @@ view.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();re
   const x={ArrowLeft:1,ArrowRight:-1}[e.key],y={ArrowUp:1,ArrowDown:-1}[e.key];
   if(x){homing=false;if(calm)turn+=x*.26;else glide=x*1.7}
   else if(y){homing=false;if(calm)lean(y*.12);else sink=y*.8}
-  else if(e.key==='+'||e.key==='=')zoomBy(1.3);else if(e.key==='-')zoomBy(1/1.3);else if(e.key==='0')$('home').click();else return;
+  else if(e.key==='+'||e.key==='=')zoomBy(1.3);else if(e.key==='-')zoomBy(1/1.3);else if(e.key==='0')$('home').click();
+  else if(/^[pf]$/i.test(e.key)){const b=eaters().filter(b=>!b.food).sort((m,n)=>n.g.position.dot(BACK())-m.g.position.dot(BACK()))[0];if(!b)return;if(/p/i.test(e.key))pet(b);else feedAt(...onScreen(b))}
+  else return;
   e.preventDefault()};
 $('link').oninput=e=>{state.link=e.target.value;remember();clearTimeout(wait);wait=setTimeout(regrow,450)};
 $('link').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(wait);regrow();e.target.blur()}};
