@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>QR tree</title>
-<meta name="claude:search" content="Turns any link into a small 3D tree growing on its own QR code. Type a link, drag to turn the tree through 360 degrees or tilt it, zoom in on the details, and tap it so it folds down into a scannable QR code, tap again and it grows back. Pick spring, summer, autumn or a winter Christmas tree with ornaments and snow, choose a color style, pet and feed the animals and insects that wander around it, turn on ambient sound, and save the picture as a PNG. A playful QR code generator in a voxel style, with bold season colors and chunky block buttons.">
+<meta name="claude:search" content="Turns any link into a small 3D tree growing on its own QR code. Type a link, drag to turn the tree through 360 degrees or tilt it, zoom in on the details, and tap it so it folds down into a scannable QR code, tap again and it grows back. It opens in the current season. Pick spring, summer, autumn or a winter Christmas tree with ornaments and snow, choose a color style, pet and feed the animals and insects that wander around it, turn on ambient sound, and save the picture as a PNG. A playful QR code generator in a voxel style, with bold season colors and chunky block buttons.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Paste a link and grow a 3D tree that folds into a scannable QR code. Four seasons, a Christmas tree, and animals to spot.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23fff%22 d=%22M12 1l10 5.500-10 5.500L2 6.500z%22/%3E%3Cpath fill=%22%23260a18%22 d=%22M12 3l6.400 3.500L12 10 5.600 6.500z%22/%3E%3Cpath fill=%22%23ffb02e%22 d=%22M12 4.800l3.100 1.700L12 8.200 8.900 6.500z%22/%3E%3Cpath fill=%22%23ffb02e%22 d=%22M2 6.500L12 12v11L2 17.500z%22/%3E%3Cpath fill=%22%23c77a08%22 d=%22M22 6.500L12 12v11l10-5.500z%22/%3E%3C/svg%3E">
@@ -155,6 +155,11 @@ const adopt=d=>{if(!d||typeof d!=='object')return;
   for(const s in FAUNA)if(Array.isArray(d.animals?.[s]))state.animals[s]=FAUNA[s].filter(a=>d.animals[s].includes(a));
   state.code=!!d.code};
 try{adopt(JSON.parse(localStorage.getItem('qr-tree')))}catch{}
+// every visit opens in the season it is right now; south of the equator the seasons are flipped
+function seasonNow(){let zone='';try{zone=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch{}
+  const south=/^(Australia|Antarctica)\/|^Pacific\/(Auckland|Chatham|Fiji|Tongatapu|Apia|Noumea)|^Africa\/(Johannesburg|Maputo|Harare|Windhoek|Gaborone|Lusaka|Maseru|Mbabane)|^Indian\/(Antananarivo|Mauritius|Reunion)|^America\/(Argentina|Sao_Paulo|Buenos_Aires|Santiago|Punta_Arenas|Montevideo|Asuncion|La_Paz|Lima|Bahia|Campo_Grande|Cuiaba)/.test(zone);
+  return['winter','spring','summer','autumn'][Math.floor((new Date().getMonth()+1)%12/3+(south?2:0))%4]}
+state.season=seasonNow();
 const remember=()=>{try{localStorage.setItem('qr-tree',JSON.stringify(state))}catch{}};
 
 /* ---------- renderer ---------- */
@@ -268,6 +273,9 @@ let star=null;
 // Christmas tree outline: stacked skirts, [base height, tip height, base radius]
 const TIERS=[[6.2,15,8.7],[10.8,19.2,7.2],[15.2,23.2,5.6],[19.2,26.6,4],[23,29.6,2.4]];
 
+// pagoda-like outline: narrow cap, broad shoulders, drooping skirt, as [distance from trunk, height]
+const CROWN=[[0,30],[.24,29.5],[.36,25.5],[.52,24],[.76,21.5],[.92,18],[1,14.5]],SKIRT=[[0,14],[.35,13],[.6,11],[.85,8.5],[1,7.5]];
+const along=(t,x)=>{for(let i=1;i<t.length;i++)if(x<=t[i][0]){const[a,b]=t[i-1],[c,d]=t[i];return b+(d-b)*(x-a)/(c-a)}return t.at(-1)[1]};
 function plant(text,fir){
   qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
   const qr=qrcode(0,'M');qr.addData(text);qr.make();
@@ -276,15 +284,12 @@ function plant(text,fir){
   for(const m of [...world.children]){m.geometry!==starGeo&&m.geometry.dispose();m.dispose?.();world.remove(m)}
   const add=(geo,m)=>{const o=new THREE.Mesh(geo,m);o.frustumCulled=false;world.add(o)};
   const tall=.94+R()*.1,wide=.95+R()*.1,lx=(R()-.5)*2,lz=(R()-.5)*2;
-  // pagoda-like outline: narrow cap, broad shoulders, drooping skirt
-  const top=[[0,30],[.24,29.5],[.36,25.5],[.52,24],[.76,21.5],[.92,18],[1,14.5]],bottom=[[0,14],[.35,13],[.6,11],[.85,8.5],[1,7.5]];
-  const at=(t,x)=>{for(let i=1;i<t.length;i++)if(x<=t[i][0]){const[a,b]=t[i-1],[c,d]=t[i];return b+(d-b)*(x-a)/(c-a)}return t.at(-1)[1]};
   const cells=[],canopy=[],grass=[];
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
     const x=(c+.5)*s-SIZE/2,z=(r+.5)*s-SIZE/2,d=Math.hypot(x,z),dark=qr.isDark(r,c);
     const under=d<CANOPY+(noise(x*.35,3,z*.35)-.5)*2.4;
     const o={x,z,d,type:dark?(under?1:2):0,r:R(),pick:R(),h:0};cells.push(o);
-    if(o.type===1){const e=Math.min(1,d/(CANOPY*wide));o.hi=at(top,e)*tall+(noise(x*.4,9,z*.4)-.5)*4;o.lo=at(bottom,e)+(noise(x*.4,20,z*.4)-.5)*10;o.h=o.hi;
+    if(o.type===1){const e=Math.min(1,d/(CANOPY*wide));o.hi=along(CROWN,e)*tall+(noise(x*.4,9,z*.4)-.5)*4;o.lo=along(SKIRT,e)+(noise(x*.4,20,z*.4)-.5)*10;o.h=o.hi;
       if(fir){o.tiers=TIERS.filter(t=>d<t[2]).map(([b,t,q])=>t-(t-b)*Math.pow(d/q,.85));o.h=o.tiers.length?Math.max(...o.tiers):1}
       canopy.push(o)}
     else if(o.type===2){o.h=.9;grass.push(o)}}
@@ -489,11 +494,18 @@ const eaters=()=>beasts.filter(b=>b.move!=='still');
 function feedAt(x,y){const all=eaters();if(!all.length){say('Turn on some animals first');return}
   const hit=pick(x,y,26);if(hit){const p=hit.g.position,a=hit.move==='fly'?facing()+(Math.random()-.5)*1.6:hit.a,q=hit.move==='fly'?9:hit.r;
     if(hit.move==='fly')serve(hit,Math.cos(a)*q,Math.sin(a)*q);else serve(hit,p.x+Math.cos(-hit.yaw)*hit.reach,p.z+Math.sin(-hit.yaw)*hit.reach);return}
-  const o=new THREE.Vector3(x/W*2-1,1-y/Hh*2,0).unproject(camera),d=new THREE.Vector3(0,0,-1).transformDirection(camera.matrixWorld),t=-o.y/d.y;let gx=o.x+d.x*t,gz=o.z+d.z*t;
+  const[o,d]=ray(x,y),t=-o.y/d.y;let gx=o.x+d.x*t,gz=o.z+d.z*t;
   if(Math.max(Math.abs(gx),Math.abs(gz))>13.5){say('Tap the ground or an animal to feed it');return}
   // a tap on the tree would land out of sight behind it, so bring that food round to the front
   if(gx*Math.cos(facing())+gz*Math.sin(facing())<-1){const a=facing()+(Math.random()-.5)*1.8;gx=Math.cos(a)*9;gz=Math.sin(a)*9}
   const free=all.filter(b=>!b.food),near=(free.length?free:all).reduce((m,b)=>Math.hypot(b.g.position.x-gx,b.g.position.z-gz)<Math.hypot(m.g.position.x-gx,m.g.position.z-gz)?b:m);serve(near,gx,gz)}
+// a screen point as a line into the scene: where it starts and which way it goes
+function ray(x,y){return[new THREE.Vector3(x/W*2-1,1-y/Hh*2,0).unproject(camera),new THREE.Vector3(0,0,-1).transformDirection(camera.matrixWorld)]}
+// does that line pass through the leaves or the trunk?
+function onTree(x,y){const[o,d]=ray(x,y),fir=state.season==='winter';
+  for(let h=32;h>=0;h-=.4){const t=(h-o.y)/d.y,q=Math.hypot(o.x+d.x*t,o.z+d.z*t);if(q<1.3)return true;
+    if(fir?TIERS.some(([b,c,w])=>h>b&&h<c&&q<w*(1-(h-b)/(c-b))+.7):q<CANOPY&&h<along(CROWN,q/CANOPY)&&h>along(SKIRT,q/CANOPY))return true}
+  return false}
 // the animal under a screen point, with some slack because they are small
 const V3=new THREE.Vector3;
 function onScreen(b){const p=b.g.position;V3.set(p.x,p.y+b.mid,p.z).project(camera);return[(V3.x+1)/2*W,(1-V3.y)/2*Hh]}
@@ -510,7 +522,7 @@ function tend(dt){
   for(const h of[...hearts]){h.t+=dt;const q=h.t/1.5;if(q>=1){zoo.remove(h.m);hearts.splice(hearts.indexOf(h),1);continue}
     h.m.visible=q>0;h.m.position.set(h.x,h.y+Math.max(0,q)*2.6,h.z).addScaledVector(U.uRight.value,Math.sin(h.t*4+h.s)*.3);h.m.quaternion.copy(camera.quaternion);h.m.scale.setScalar(Math.max(.001,2*Math.min(1,q*6)*(1-Math.max(0,q-.6)/.4)))}}
 const busy=()=>foods.length||hearts.length||beasts.some(b=>b.joy>0||b.near>0);
-let care='pet';
+let care='pet',hinted=false;
 function setCare(m){care=m;document.querySelectorAll('[data-care]').forEach(b=>{const on=b.dataset.care===m;b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1});$('view').classList.toggle('feed',m==='feed')}
 const girth=b=>({Bear:1.9,'Polar bear':1.9,Deer:1.7,Reindeer:1.7,Fox:1.5})[b.name]??.75;
 function live(dt){
@@ -643,7 +655,7 @@ view.onpointermove=e=>{const h=held.get(e.pointerId);if(!h){if(e.pointerType==='
 const release=(e,tap)=>{if(!held.delete(e.pointerId)||!drag)return;
   if(held.size===1){const h=[...held.values()][0];pinch=null;drag={x:h.x,y:h.y,t:e.timeStamp,far:true};return}
   const d=drag;drag=pinch=null;view.classList.remove('turning');
-  if(!d.far){if(tap&&!d.slide){if(state.code)flip();else if(care==='feed')feedAt(e.clientX,e.clientY);else if(d.pet)pet(d.pet);else flip()}}
+  if(!d.far){if(tap&&!d.slide){if(state.code)flip();else if(care==='feed')feedAt(e.clientX,e.clientY);else if(d.pet)pet(d.pet);else if(onTree(e.clientX,e.clientY))flip();else if(!hinted){hinted=true;say('Tap the tree to fold it, or choose Feed to drop food')}}}
   else if(calm||d.slide||e.timeStamp-d.t>90)glide=sink=0;
   else{glide=Math.max(-7,Math.min(7,glide));sink=Math.max(-3,Math.min(3,sink))}};
 view.onpointerup=e=>release(e,true);view.onpointercancel=e=>release(e,false);

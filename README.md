@@ -8,6 +8,7 @@ Paste a link and it grows into a small 3D tree standing on its own QR code. Fold
 
 ## Features
 
+- Opens in the current season, based on the visitor's date
 - Four seasons, including a winter Christmas tree in six styles
 - Animals and insects that wander around the tree, which you can pet and feed
 - Turn, tilt and zoom with mouse, touch or keyboard
